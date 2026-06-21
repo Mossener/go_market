@@ -1,40 +1,41 @@
-# Market System
+# 游戏商城管理系统
 
-Independent `Go + PostgreSQL` market service for game runtime addons.
+这是一个独立的 `Go + PostgreSQL` 游戏商城服务，适合给游戏运行时提供商品买卖、库存、玩家钱包和后台运营管理能力。
 
-## Features
+## 功能特性
 
-- Buy items from the market.
-- Sell items back to the market.
-- Raise prices when stock drops below a scarcity threshold.
-- Cap prices with `min_price` and `max_price`.
-- Preserve per-item read/write order with PostgreSQL transaction locks.
-- Make buy/sell requests idempotent with `request_id`.
+- 玩家从商城购买物品。
+- 玩家把物品出售回商城。
+- 当库存低于稀缺阈值时自动提高买入价格。
+- 使用 `min_price` 和 `max_price` 限制价格范围。
+- 使用 PostgreSQL 事务锁保证同一物品的读写顺序。
+- 使用 `request_id` 保证买卖请求幂等。
+- 提供轻量后台页面用于创建商品、补库存、上下架和启停交易。
 
-## Ordering and consistency
+## 顺序与一致性
 
-Each buy/sell request runs inside a PostgreSQL `SERIALIZABLE` transaction and acquires:
+每个买入/卖出请求都会在 PostgreSQL `SERIALIZABLE` 事务中执行，并获取两类锁：
 
-- a per-item `pg_advisory_xact_lock(hashtext(item_id))` to serialize trades for the same item across all service instances
-- a `FOR UPDATE` lock on the stock row before recalculating price and applying stock changes
+- 按物品维度的 `pg_advisory_xact_lock(hashtext(item_id))`，用于在多个服务实例之间串行化同一物品的交易。
+- 库存行上的 `FOR UPDATE` 锁，用于在重新计算价格和更新库存前锁定当前库存。
 
-That means price calculation and stock mutation happen in one ordered critical section per item, so two concurrent players cannot read the same old stock and both trade at an outdated price.
+因此，价格计算和库存变更会在同一个按物品排序的临界区内完成。两个玩家不能同时读取同一个旧库存，并以过期价格完成交易。
 
-## Environment variables
+## 环境变量
 
-- `DATABASE_URL` - PostgreSQL connection string, required
-- `HTTP_ADDR` - HTTP listen address, default `:8080`
-- `BUYBACK_RATIO` - player sellback ratio, default `0.70`
-- `TX_TIMEOUT` - per-request database timeout, default `5s`
-- `ADMIN_TOKEN` - admin API token, sent via `X-Admin-Token`
-- `ADMIN_IP_ALLOWLIST` - optional comma-separated admin IP whitelist, for example `127.0.0.1,10.0.0.8`
+- `DATABASE_URL`：PostgreSQL 连接串，必填。
+- `HTTP_ADDR`：HTTP 监听地址，默认 `:8080`。
+- `BUYBACK_RATIO`：玩家回售比例，默认 `0.70`。
+- `TX_TIMEOUT`：单次数据库事务超时，默认 `5s`。
+- `ADMIN_TOKEN`：后台管理接口 token，通过 `X-Admin-Token` 请求头传递。
+- `ADMIN_IP_ALLOWLIST`：可选的后台 IP 白名单，逗号分隔，例如 `127.0.0.1,10.0.0.8`。
 
-## Pricing rule
+## 定价规则
 
-- If `current_stock >= scarcity_threshold`, buy price stays at `base_price`.
-- If `current_stock < scarcity_threshold`, buy price increases by shortage ratio and `price_sensitivity`.
-- Sell price uses `buy_price * BUYBACK_RATIO`, then caps at `base_price * 0.95`.
-- All prices are clamped between `min_price` and `max_price`.
+- 当 `current_stock >= scarcity_threshold` 时，买入价等于 `base_price`。
+- 当 `current_stock < scarcity_threshold` 时，买入价会根据缺货比例和 `price_sensitivity` 上涨。
+- 卖出价使用 `buy_price * BUYBACK_RATIO`，并额外限制不超过 `base_price * 0.95`。
+- 所有价格都会被限制在 `min_price` 和 `max_price` 之间。
 
 ## HTTP API
 
@@ -55,7 +56,7 @@ That means price calculation and stock mutation happen in one ordered critical s
 - `PATCH /v1/admin/items/{item_id}/market-enabled`
 - `GET /admin`
 
-Buy request example:
+买入请求示例：
 
 ```json
 {
@@ -66,7 +67,7 @@ Buy request example:
 }
 ```
 
-Create item example:
+创建商品示例：
 
 ```json
 {
@@ -83,7 +84,7 @@ Create item example:
 }
 ```
 
-Update base price example:
+更新基础价格示例：
 
 ```json
 {
@@ -91,7 +92,7 @@ Update base price example:
 }
 ```
 
-Restock example:
+补库存示例：
 
 ```json
 {
@@ -99,7 +100,7 @@ Restock example:
 }
 ```
 
-Set listed example:
+上下架示例：
 
 ```json
 {
@@ -107,7 +108,7 @@ Set listed example:
 }
 ```
 
-Set market enabled example:
+启停交易示例：
 
 ```json
 {
@@ -115,7 +116,7 @@ Set market enabled example:
 }
 ```
 
-Wallet credit example:
+钱包充值示例：
 
 ```json
 {
@@ -123,7 +124,7 @@ Wallet credit example:
 }
 ```
 
-Grant inventory example:
+发放玩家库存示例：
 
 ```json
 {
@@ -132,34 +133,37 @@ Grant inventory example:
 }
 ```
 
-## Database setup
+## 数据库初始化
 
-Apply `migrations/001_init.sql` to PostgreSQL before starting the service.
+启动服务前，需要先把 `migrations/001_init.sql` 应用到 PostgreSQL。
 
-## Docker setup
+## Docker 启动
 
-Start PostgreSQL and the market service together:
+使用 Docker Compose 同时启动 PostgreSQL 和商城服务：
 
 ```powershell
 $env:ADMIN_TOKEN = "dev-admin-token"
 docker compose up --build
 ```
 
-The compose stack exposes:
+默认暴露：
 
-- Admin console: `http://127.0.0.1:18080/admin`
-- Public API: `http://127.0.0.1:18080/v1/market/items`
-- PostgreSQL: `localhost:55432`, database `market_system`, user `postgres`, password `postgres`
+- 后台页面：`http://127.0.0.1:18080/admin`
+- 公开 API：`http://127.0.0.1:18080/v1/market/items`
+- PostgreSQL：`localhost:55432`
+- 数据库：`market_system`
+- 用户：`postgres`
+- 密码：`postgres`
 
-The application container connects with:
+应用容器内部使用下面的连接串访问数据库：
 
 ```text
 postgres://postgres:postgres@postgres:5432/market_system?sslmode=disable
 ```
 
-The migration at `migrations/001_init.sql` is mounted into PostgreSQL's first-run init directory, so the tables and seed items are created automatically when the database volume is empty.
+`migrations/001_init.sql` 会挂载到 PostgreSQL 第一次启动时的初始化目录，所以当数据库卷为空时，表结构和初始商品会自动创建。
 
-If those host ports are already in use, override them before starting:
+如果宿主机端口已经被占用，可以在启动前覆盖端口：
 
 ```powershell
 $env:MARKET_HTTP_PORT = "28080"
@@ -167,30 +171,32 @@ $env:POSTGRES_PORT = "55433"
 docker compose up --build
 ```
 
-## Idempotency rule
+## 幂等规则
 
-`request_id` is reusable only for the exact same `operation + player_id + item_id + quantity` tuple. If a caller reuses the same `request_id` with different trade data, the service returns a conflict.
+`request_id` 只能被同一个 `operation + player_id + item_id + quantity` 组合重复使用。
 
-## Admin auth and console
+如果调用方用同一个 `request_id` 提交了不同的交易数据，服务会返回冲突错误。
 
-- Admin APIs under `/v1/admin/*` are protected by `X-Admin-Token` when `ADMIN_TOKEN` is configured.
-- You can also restrict admin access by IP with `ADMIN_IP_ALLOWLIST`.
-- A lightweight admin console is available at `/admin` and uses the same admin APIs under the hood.
-- The page itself can load without the header so an admin can enter the token in the browser UI, but every `/v1/admin/*` operation is still protected.
-- The console includes search, state filtering, summary cards, and confirmation prompts for inventory or listing changes.
-- The console stores the token in browser local storage for convenience; use it only on trusted admin machines.
+## 后台鉴权与管理页面
 
-## Notes for game integration
+- 当配置了 `ADMIN_TOKEN` 时，`/v1/admin/*` 下的后台接口需要请求头 `X-Admin-Token`。
+- 也可以通过 `ADMIN_IP_ALLOWLIST` 限制后台访问 IP。
+- 轻量后台页面位于 `/admin`，内部调用同一组后台 API。
+- 页面本身可以不带请求头打开，管理员可以在浏览器 UI 中输入 token，但所有 `/v1/admin/*` 操作仍然会被鉴权保护。
+- 后台页面支持搜索、状态筛选、摘要卡片和关键操作确认。
+- 页面会把 token 保存到浏览器 local storage，方便调试和本地运营；只建议在可信管理机器上使用。
 
-- The service reads and writes its own local tables: `items`, `market_stock`, `player_wallets`, `player_inventory`, `market_transactions`, and `idempotency_keys`.
-- Admin item creation inserts directly into `items` and `market_stock`.
-- Admin base-price updates modify the local `items.base_price` field and use the same per-item lock as trading.
-- Admin restock updates `market_stock.current_stock` directly.
-- Admin listed state updates `items.is_listed`, which hides an item from trading without deleting its market data.
-- Admin market-enabled updates `items.market_enabled`, which toggles whether buy/sell operations are allowed.
-- Public market queries only expose listed items; the admin list returns all items, including downlisted ones.
-- The service currently manages both `player_wallets` and `player_inventory` directly.
-- A buy debits wallet, reduces market stock, and grants the item into local player inventory inside the same transaction.
-- A sell validates local player inventory, removes the item, credits wallet, and returns stock to the market inside the same transaction.
-- The `/v1/game/*` endpoints are available for game logic to seed wallets, grant test items, and query local player state.
-- In a real game backend, you can replace wallet updates with calls into your account or inventory subsystem.
+## 游戏接入说明
+
+- 服务会读写自己的本地表：`items`、`market_stock`、`player_wallets`、`player_inventory`、`market_transactions` 和 `idempotency_keys`。
+- 后台创建商品会直接写入 `items` 和 `market_stock`。
+- 后台更新基础价格会修改 `items.base_price`，并使用和交易相同的物品级锁。
+- 后台补库存会直接更新 `market_stock.current_stock`。
+- 后台上下架会更新 `items.is_listed`，下架后公开市场不可见，但不会删除市场数据。
+- 后台启停交易会更新 `items.market_enabled`，用于控制买卖是否允许。
+- 公开市场查询只返回已上架商品；后台列表会返回全部商品，包括已下架商品。
+- 当前服务直接管理 `player_wallets` 和 `player_inventory`。
+- 买入会在同一事务内扣减钱包、减少市场库存，并把物品发放到玩家本地库存。
+- 卖出会在同一事务内校验玩家库存、扣减玩家物品、增加钱包余额，并把库存返还给市场。
+- `/v1/game/*` 接口可用于游戏逻辑初始化钱包、发放测试物品和查询玩家本地状态。
+- 在正式游戏后端中，可以把钱包和库存操作替换为你自己的账号或背包系统调用。

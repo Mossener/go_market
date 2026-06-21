@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: market-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: market_system
+    ports:
+      - "${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - market-postgres-data:/var/lib/postgresql
+      - ./migrations/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d market_system"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  marketd:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: market-service
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/market_system?sslmode=disable
+      HTTP_ADDR: :18080
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-dev-admin-token}
+      BUYBACK_RATIO: ${BUYBACK_RATIO:-0.70}
+      TX_TIMEOUT: ${TX_TIMEOUT:-5s}
+    ports:
+      - "${MARKET_HTTP_PORT:-18080}:18080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:18080/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  market-postgres-data:

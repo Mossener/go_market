@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Market Admin Console</title>
+  <style>
+    :root {
+      --bg: #f2efe8;
+      --panel: rgba(255, 250, 240, 0.92);
+      --panel-strong: #fffdf7;
+      --ink: #1d2a26;
+      --muted: #66756f;
+      --line: rgba(38, 59, 52, 0.14);
+      --accent: #b85c38;
+      --accent-deep: #8f4122;
+      --green: #3c7a5f;
+      --red: #b34747;
+      --shadow: 0 20px 60px rgba(43, 46, 36, 0.12);
+      --radius: 22px;
+      --font-display: Georgia, "Times New Roman", serif;
+      --font-body: "Segoe UI", Tahoma, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--font-body);
+      background:
+        radial-gradient(circle at top left, rgba(184, 92, 56, 0.16), transparent 28%),
+        radial-gradient(circle at 85% 15%, rgba(60, 122, 95, 0.18), transparent 24%),
+        linear-gradient(180deg, #faf6ee 0%, #ece4d6 100%);
+      min-height: 100vh;
+    }
+
+    .shell { max-width: 1320px; margin: 0 auto; padding: 32px 20px 48px; }
+    .hero {
+      background: linear-gradient(135deg, rgba(255,253,247,0.95), rgba(245,236,222,0.88));
+      border: 1px solid rgba(255,255,255,0.65);
+      border-radius: 28px;
+      padding: 30px;
+      box-shadow: var(--shadow);
+      display: grid;
+      gap: 18px;
+      overflow: hidden;
+      position: relative;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: auto -80px -80px auto;
+      width: 240px;
+      height: 240px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(184, 92, 56, 0.16), transparent 68%);
+    }
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent-deep);
+      font-weight: 700;
+    }
+    h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(36px, 5vw, 58px);
+      line-height: 0.95;
+      max-width: 9ch;
+    }
+    .hero p { margin: 0; max-width: 62ch; color: var(--muted); font-size: 15px; line-height: 1.7; }
+    .toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 16px; }
+    .toolbar.compact { margin-top: 0; }
+    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 22px; margin-top: 22px; align-items: start; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid rgba(255,255,255,0.7);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px;
+      backdrop-filter: blur(10px);
+    }
+    .panel h2 { margin: 0 0 6px; font-family: var(--font-display); font-size: 28px; }
+    .panel p.meta { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+    .field-grid { display: grid; gap: 12px; }
+    .field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+    input, select, button { font: inherit; }
+    input, select {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--panel-strong);
+      padding: 12px 14px;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+    }
+    input:focus, select:focus {
+      border-color: rgba(184, 92, 56, 0.55);
+      box-shadow: 0 0 0 4px rgba(184, 92, 56, 0.12);
+      transform: translateY(-1px);
+    }
+    .btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 18px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), #d97a4f); color: white; box-shadow: 0 10px 26px rgba(184, 92, 56, 0.22); }
+    .btn-secondary { background: rgba(255,255,255,0.8); color: var(--ink); border: 1px solid var(--line); }
+    .token-box { display: grid; gap: 10px; }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .status {
+      min-height: 46px;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 14px;
+      line-height: 1.45;
+      background: rgba(255,255,255,0.68);
+      border: 1px solid rgba(31, 57, 47, 0.08);
+    }
+    .status.ok { color: var(--green); background: rgba(60, 122, 95, 0.08); }
+    .status.err { color: var(--red); background: rgba(179, 71, 71, 0.10); }
+    .table-wrap { overflow: hidden; border-radius: 18px; border: 1px solid rgba(30, 50, 43, 0.08); background: rgba(255,255,255,0.6); }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.72);
+      border: 1px solid rgba(30, 50, 43, 0.08);
+    }
+    .stat-card strong {
+      display: block;
+      font-size: 26px;
+      font-family: var(--font-display);
+      margin-bottom: 4px;
+    }
+    .stat-card span {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 980px; }
+    th, td {
+      padding: 14px 14px;
+      text-align: left;
+      border-bottom: 1px solid rgba(30, 50, 43, 0.08);
+      vertical-align: top;
+      font-size: 14px;
+    }
+    th {
+      background: rgba(245, 236, 222, 0.82);
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+    tr { transition: background 0.18s ease; }
+    tr:hover { background: rgba(255,255,255,0.76); }
+    .item-name { display: grid; gap: 4px; }
+    .item-name strong { font-size: 15px; }
+    .item-name span { color: var(--muted); font-size: 12px; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(38, 59, 52, 0.08);
+      color: var(--ink);
+    }
+    .badge.live { background: rgba(60, 122, 95, 0.12); color: var(--green); }
+    .badge.off { background: rgba(179, 71, 71, 0.10); color: var(--red); }
+    .action-stack { display: grid; gap: 10px; }
+    .inline-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .inline-form.triple { grid-template-columns: 1fr auto auto; }
+    .mini-btn { border-radius: 12px; padding: 10px 12px; border: 0; cursor: pointer; font-weight: 700; }
+    .mini-btn.primary { background: var(--accent); color: white; }
+    .mini-btn.subtle { background: rgba(38, 59, 52, 0.08); color: var(--ink); }
+    .mini-btn.warn { background: rgba(179, 71, 71, 0.12); color: var(--red); }
+    .small { font-size: 12px; color: var(--muted); }
+    .search-box {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.4fr) minmax(180px, 1fr) auto;
+      gap: 10px;
+      align-items: end;
+    }
+    .empty-state {
+      padding: 26px 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .fade-up { opacity: 0; transform: translateY(16px); animation: fadeUp 0.5s ease forwards; }
+    .fade-up:nth-child(2) { animation-delay: 0.08s; }
+    .fade-up:nth-child(3) { animation-delay: 0.16s; }
+    @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
+    @media (max-width: 1080px) { .grid { grid-template-columns: 1fr; } }
+    @media (max-width: 640px) {
+      .shell { padding: 18px 14px 32px; }
+      .hero, .panel { padding: 18px; }
+      .field-row, .inline-form, .inline-form.triple, .search-box { grid-template-columns: 1fr; }
+      table { min-width: 760px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="hero fade-up">
+      <div class="eyebrow">Market Control Room</div>
+      <h1>管理员市场面板</h1>
+      <p>这里给运营或管理员使用，不需要手工拼 API。页面会调用同一个 market system 的本地管理接口，游戏逻辑仍然走开放的市场 API。</p>
+      <div class="toolbar">
+        <div class="token-box">
+          <label>
+            管理员 Token
+            <input id="adminToken" type="password" placeholder="输入 X-Admin-Token">
+          </label>
+          <button class="btn btn-secondary" id="saveTokenBtn">保存到浏览器</button>
+          <div class="hint" id="authHint">未检测到已保存 token。配置了 `ADMIN_TOKEN` 时，所有管理员操作都需要它。</div>
+        </div>
+        <div class="status" id="statusBox">准备就绪，先填写管理员 Token，然后就可以创建商品、补库存、上下架和启停交易。</div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="panel fade-up">
+        <h2>新增商品</h2>
+        <p class="meta">创建商品会直接写入本地 items 和 market_stock 表。</p>
+        <form id="createItemForm" class="field-grid">
+          <div class="field-row">
+            <label>商品 ID<input name="item_id" required placeholder="silver_ore"></label>
+            <label>商品名<input name="name" required placeholder="Silver Ore"></label>
+          </div>
+          <div class="field-row">
+            <label>基础价<input name="base_price" type="number" min="1" required value="100"></label>
+            <label>初始库存<input name="initial_stock" type="number" min="0" required value="100"></label>
+          </div>
+          <div class="field-row">
+            <label>最低价<input name="min_price" type="number" min="1" required value="60"></label>
+            <label>最高价<input name="max_price" type="number" min="1" required value="250"></label>
+          </div>
+          <div class="field-row">
+            <label>库存阈值<input name="scarcity_threshold" type="number" min="0" required value="20"></label>
+            <label>价格敏感度<input name="price_sensitivity" type="number" min="0" step="0.1" required value="1.5"></label>
+          </div>
+          <div class="field-row">
+            <label>允许交易
+              <select name="market_enabled">
+                <option value="true">启用</option>
+                <option value="false">禁用</option>
+              </select>
+            </label>
+            <label>初始上架
+              <select name="is_listed">
+                <option value="true">上架</option>
+                <option value="false">下架</option>
+              </select>
+            </label>
+          </div>
+          <button class="btn btn-primary" type="submit">创建商品</button>
+        </form>
+      </article>
+
+      <article class="panel fade-up">
+        <h2>商品控制台</h2>
+        <p class="meta">同一商品的补库存、调价、上下架和启停交易会和买卖共享锁，保证顺序一致。</p>
+        <div class="stats" id="statsBar">
+          <div class="stat-card"><strong id="statTotal">0</strong><span>总商品</span></div>
+          <div class="stat-card"><strong id="statListed">0</strong><span>已上架</span></div>
+          <div class="stat-card"><strong id="statEnabled">0</strong><span>交易启用</span></div>
+          <div class="stat-card"><strong id="statLow">0</strong><span>低库存</span></div>
+        </div>
+        <div class="toolbar compact" style="margin-bottom:16px;">
+          <div class="search-box" style="grid-column:1/-1;">
+            <label>搜索商品
+              <input id="searchInput" type="search" placeholder="按商品名或 item_id 搜索">
+            </label>
+            <label>状态筛选
+              <select id="statusFilter">
+                <option value="all">全部</option>
+                <option value="listed">仅上架</option>
+                <option value="unlisted">仅下架</option>
+                <option value="enabled">仅交易启用</option>
+                <option value="disabled">仅交易禁用</option>
+                <option value="low-stock">仅低库存</option>
+              </select>
+            </label>
+            <button class="btn btn-secondary" id="refreshBtn" type="button">刷新商品列表</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>商品</th>
+                <th>价格</th>
+                <th>库存</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="itemsTableBody">
+              <tr><td colspan="5" class="small">正在加载商品...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+  </div>
+
+  <script>
+    const tokenInput = document.getElementById('adminToken');
+    const statusBox = document.getElementById('statusBox');
+    const saveTokenBtn = document.getElementById('saveTokenBtn');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const createItemForm = document.getElementById('createItemForm');
+    const itemsTableBody = document.getElementById('itemsTableBody');
+    const searchInput = document.getElementById('searchInput');
+    const statusFilter = document.getElementById('statusFilter');
+    const authHint = document.getElementById('authHint');
+    const statTotal = document.getElementById('statTotal');
+    const statListed = document.getElementById('statListed');
+    const statEnabled = document.getElementById('statEnabled');
+    const statLow = document.getElementById('statLow');
+    let allItems = [];
+
+    tokenInput.value = localStorage.getItem('marketAdminToken') || '';
+    syncAuthHint();
+
+    function setStatus(message, kind) {
+      statusBox.textContent = message;
+      statusBox.className = kind ? 'status ' + kind : 'status';
+    }
+
+    function saveToken() {
+      localStorage.setItem('marketAdminToken', tokenInput.value.trim());
+      syncAuthHint();
+      setStatus('管理员 Token 已保存到当前浏览器。', 'ok');
+    }
+
+    function syncAuthHint() {
+      authHint.textContent = tokenInput.value.trim()
+        ? '已填写管理员 token。页面操作会通过 X-Admin-Token 调用受保护接口。'
+        : '未检测到已保存 token。配置了 ADMIN_TOKEN 时，所有管理员操作都需要它。';
+    }
+
+    async function apiFetch(url, options) {
+      const headers = new Headers((options && options.headers) || {});
+      headers.set('Content-Type', 'application/json');
+      const token = tokenInput.value.trim();
+      if (token) {
+        headers.set('X-Admin-Token', token);
+      }
+
+      const response = await fetch(url, Object.assign({}, options || {}, { headers }));
+      let payload = null;
+      try {
+        payload = await response.json();
+      } catch (err) {}
+
+      if (!response.ok) {
+        throw new Error(payload && payload.error ? payload.error : 'request failed');
+      }
+      return payload;
+    }
+
+    function numberField(name, formData) {
+      return Number(formData.get(name));
+    }
+
+    async function loadItems() {
+      itemsTableBody.innerHTML = '<tr><td colspan="5" class="small">正在刷新商品列表...</td></tr>';
+      try {
+        const response = await apiFetch('/v1/admin/items');
+        allItems = response.items || [];
+        renderItems(allItems);
+        setStatus('商品列表已刷新。', 'ok');
+      } catch (error) {
+        allItems = [];
+        updateStats([]);
+        itemsTableBody.innerHTML = '<tr><td colspan="5" class="small">加载失败</td></tr>';
+        setStatus(error.message, 'err');
+      }
+    }
+
+    function renderItems(items) {
+      const filteredItems = applyFilters(items);
+      updateStats(items);
+
+      if (!filteredItems.length) {
+        itemsTableBody.innerHTML = '<tr><td colspan="5" class="empty-state">当前筛选条件下没有商品。</td></tr>';
+        return;
+      }
+
+      const rows = filteredItems.map(function(item) {
+        const listedBadge = item.is_listed
+          ? '<span class="badge live">已上架</span>'
+          : '<span class="badge off">已下架</span>';
+        const enabledBadge = item.market_enabled
+          ? '<span class="badge live">交易启用</span>'
+          : '<span class="badge off">交易禁用</span>';
+
+        return '' +
+          '<tr>' +
+            '<td>' +
+              '<div class="item-name">' +
+                '<strong>' + escapeHTML(item.name) + '</strong>' +
+                '<span>' + escapeHTML(item.item_id) + '</span>' +
+              '</div>' +
+            '</td>' +
+            '<td>' +
+              '<div>基础价 ' + item.base_price + '</div>' +
+              '<div class="small">买 ' + item.buy_price + ' / 卖 ' + item.sell_price + '</div>' +
+              '<div class="small">范围 ' + item.min_price + ' - ' + item.max_price + '</div>' +
+            '</td>' +
+            '<td>' +
+              '<div>库存 ' + item.current_stock + '</div>' +
+              '<div class="small">阈值 ' + item.scarcity_threshold + '</div>' +
+              '<div class="small">敏感度 ' + item.price_sensitivity + '</div>' +
+            '</td>' +
+            '<td><div class="badge-row">' + listedBadge + enabledBadge + '</div></td>' +
+            '<td>' +
+              '<div class="action-stack">' +
+                '<form class="inline-form" data-action="price" data-item-id="' + escapeAttr(item.item_id) + '">' +
+                  '<input name="base_price" type="number" min="1" value="' + item.base_price + '" required>' +
+                  '<button class="mini-btn primary" type="submit">改基础价</button>' +
+                '</form>' +
+                '<form class="inline-form" data-action="restock" data-item-id="' + escapeAttr(item.item_id) + '">' +
+                  '<input name="restock_quantity" type="number" min="1" value="10" required>' +
+                  '<button class="mini-btn subtle" type="submit">补库存</button>' +
+                '</form>' +
+                '<div class="inline-form triple">' +
+                  '<button class="mini-btn subtle" data-action="toggle-listed" data-item-id="' + escapeAttr(item.item_id) + '" data-next="' + (item.is_listed ? 'false' : 'true') + '" type="button">' + (item.is_listed ? '下架' : '上架') + '</button>' +
+                  '<button class="mini-btn ' + (item.market_enabled ? 'warn' : 'subtle') + '" data-action="toggle-enabled" data-item-id="' + escapeAttr(item.item_id) + '" data-next="' + (item.market_enabled ? 'false' : 'true') + '" type="button">' + (item.market_enabled ? '停用交易' : '启用交易') + '</button>' +
+                '</div>' +
+              '</div>' +
+            '</td>' +
+          '</tr>';
+      });
+
+      itemsTableBody.innerHTML = rows.join('');
+    }
+
+    function applyFilters(items) {
+      const keyword = searchInput.value.trim().toLowerCase();
+      const mode = statusFilter.value;
+
+      return items.filter(function(item) {
+        const matchesKeyword = !keyword ||
+          String(item.name).toLowerCase().includes(keyword) ||
+          String(item.item_id).toLowerCase().includes(keyword);
+
+        if (!matchesKeyword) return false;
+
+        const lowStock = Number(item.current_stock) < Number(item.scarcity_threshold);
+        if (mode === 'listed' && !item.is_listed) return false;
+        if (mode === 'unlisted' && item.is_listed) return false;
+        if (mode === 'enabled' && !item.market_enabled) return false;
+        if (mode === 'disabled' && item.market_enabled) return false;
+        if (mode === 'low-stock' && !lowStock) return false;
+        return true;
+      });
+    }
+
+    function updateStats(items) {
+      const listed = items.filter(function(item) { return item.is_listed; }).length;
+      const enabled = items.filter(function(item) { return item.market_enabled; }).length;
+      const lowStock = items.filter(function(item) {
+        return Number(item.current_stock) < Number(item.scarcity_threshold);
+      }).length;
+
+      statTotal.textContent = String(items.length);
+      statListed.textContent = String(listed);
+      statEnabled.textContent = String(enabled);
+      statLow.textContent = String(lowStock);
+    }
+
+    function confirmAction(message) {
+      return window.confirm(message);
+    }
+
+    function escapeHTML(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(value) {
+      return escapeHTML(value);
+    }
+
+    createItemForm.addEventListener('submit', async function(event) {
+      event.preventDefault();
+      const formData = new FormData(createItemForm);
+      const payload = {
+        item_id: String(formData.get('item_id') || '').trim(),
+        name: String(formData.get('name') || '').trim(),
+        base_price: numberField('base_price', formData),
+        min_price: numberField('min_price', formData),
+        max_price: numberField('max_price', formData),
+        scarcity_threshold: numberField('scarcity_threshold', formData),
+        price_sensitivity: Number(formData.get('price_sensitivity')),
+        initial_stock: numberField('initial_stock', formData),
+        market_enabled: formData.get('market_enabled') === 'true',
+        is_listed: formData.get('is_listed') === 'true'
+      };
+
+      const button = createItemForm.querySelector('button[type="submit"]');
+      button.disabled = true;
+      try {
+        await apiFetch('/v1/admin/items', { method: 'POST', body: JSON.stringify(payload) });
+        setStatus('商品创建成功。', 'ok');
+        createItemForm.reset();
+        loadItems();
+      } catch (error) {
+        setStatus(error.message, 'err');
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    itemsTableBody.addEventListener('submit', async function(event) {
+      event.preventDefault();
+      const form = event.target;
+      const itemID = form.getAttribute('data-item-id');
+      const action = form.getAttribute('data-action');
+      const submitter = form.querySelector('button[type="submit"]');
+      submitter.disabled = true;
+
+      try {
+        if (action === 'price') {
+          const basePrice = Number(new FormData(form).get('base_price'));
+          if (!confirmAction('确认把 ' + itemID + ' 的基础价改为 ' + basePrice + ' 吗？')) {
+            return;
+          }
+          await apiFetch('/v1/admin/items/' + encodeURIComponent(itemID) + '/base-price', {
+            method: 'PATCH',
+            body: JSON.stringify({ base_price: basePrice })
+          });
+          setStatus('基础价格已更新：' + itemID, 'ok');
+        }
+
+        if (action === 'restock') {
+          const quantity = Number(new FormData(form).get('restock_quantity'));
+          if (!confirmAction('确认给 ' + itemID + ' 补库存 ' + quantity + ' 吗？')) {
+            return;
+          }
+          await apiFetch('/v1/admin/items/' + encodeURIComponent(itemID) + '/restock', {
+            method: 'POST',
+            body: JSON.stringify({ restock_quantity: quantity })
+          });
+          setStatus('已补库存：' + itemID, 'ok');
+        }
+
+        loadItems();
+      } catch (error) {
+        setStatus(error.message, 'err');
+      } finally {
+        submitter.disabled = false;
+      }
+    });
+
+    itemsTableBody.addEventListener('click', async function(event) {
+      const button = event.target.closest('button[data-action]');
+      if (!button) return;
+
+      const action = button.getAttribute('data-action');
+      if (action !== 'toggle-listed' && action !== 'toggle-enabled') return;
+
+      const itemID = button.getAttribute('data-item-id');
+      const next = button.getAttribute('data-next') === 'true';
+      button.disabled = true;
+
+      try {
+        if (action === 'toggle-listed') {
+          if (!confirmAction((next ? '确认上架 ' : '确认下架 ') + itemID + ' 吗？')) {
+            return;
+          }
+          await apiFetch('/v1/admin/items/' + encodeURIComponent(itemID) + '/listed', {
+            method: 'PATCH',
+            body: JSON.stringify({ is_listed: next })
+          });
+          setStatus((next ? '已上架：' : '已下架：') + itemID, 'ok');
+        }
+
+        if (action === 'toggle-enabled') {
+          if (!confirmAction((next ? '确认启用交易 ' : '确认停用交易 ') + itemID + ' 吗？')) {
+            return;
+          }
+          await apiFetch('/v1/admin/items/' + encodeURIComponent(itemID) + '/market-enabled', {
+            method: 'PATCH',
+            body: JSON.stringify({ market_enabled: next })
+          });
+          setStatus((next ? '已启用交易：' : '已停用交易：') + itemID, 'ok');
+        }
+
+        loadItems();
+      } catch (error) {
+        setStatus(error.message, 'err');
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    refreshBtn.addEventListener('click', loadItems);
+    saveTokenBtn.addEventListener('click', saveToken);
+    tokenInput.addEventListener('change', saveToken);
+    tokenInput.addEventListener('input', syncAuthHint);
+    searchInput.addEventListener('input', function() { renderItems(allItems); });
+    statusFilter.addEventListener('change', function() { renderItems(allItems); });
+
+    loadItems();
+  </script>
+</body>
+</html>

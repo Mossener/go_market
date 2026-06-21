@@ -1,0 +1,10 @@
+.git
+.gocache
+.gomodcache
+.tools
+bin
+*.exe
+*.exe~
+*.log
+Dockerfile
+docker-compose.yml

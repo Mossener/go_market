@@ -1,0 +1,22 @@
+# Build outputs
+bin/
+*.exe
+*.exe~
+
+# Local Go caches and tools
+.gocache/
+.gomodcache/
+.tools/
+
+# Local agent/runtime metadata
+.agents/
+.codex/
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+
+# Environment overrides
+.env
+.env.*
